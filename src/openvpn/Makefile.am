@@ -125,6 +125,7 @@ openvpn_SOURCES = \
 	proto.c proto.h \
 	proxy.c proxy.h \
 	ps.c ps.h \
+	ps_sni.c ps_sni.h \
 	push.c push.h \
 	push_util.c \
 	pushlist.h \
