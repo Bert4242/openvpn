@@ -61,7 +61,13 @@ sockets_read_residual(const struct context *c)
          * outlast the socket's readable state (the fd is drained but bytes remain
          * buffered in the tunnel).  Force a non-blocking re-entry so the read path
          * drains it frame by frame instead of stalling in event_wait(). */
-        if (sni_gw_tls_read_pending(c->c2.link_sockets[i]->sni_gw_tls))
+        /* Only force the read when nothing is queued for TUN or the link:
+         * otherwise io_wait() never services the pending TUN write (the
+         * packet gets clobbered) and socket_set() skips
+         * stream_buf_read_setup(), so fresh plaintext would be appended
+         * ahead of the saved residual and desync the length framing. */
+        if (sni_gw_tls_read_pending(c->c2.link_sockets[i]->sni_gw_tls)
+            && (c->c2.to_tun.len == 0) && (c->c2.to_link.len == 0))
         {
             /* This shortcut bypasses the event_wait() prep that normally
              * calls socket_set() -> stream_buf_read_setup() ->
@@ -2286,6 +2292,16 @@ ssize_t
 link_socket_read_tcp(struct link_socket *sock, struct buffer *buf)
 {
     ssize_t len = 0;
+
+#if defined(ENABLE_CRYPTO_OPENSSL) && !defined(LIBRESSL_VERSION_NUMBER) && !defined(ENABLE_CRYPTO_WOLFSSL)
+    /* --sni-gateway-client sni-tls: a read can be forced through
+     * sockets_read_residual() without going through socket_set(); move any
+     * saved residual back into stream_buf first so bytes are never reordered. */
+    if (sock->sni_gw_tls)
+    {
+        stream_buf_read_setup(sock);
+    }
+#endif
 
     if (!sock->stream_buf.residual_fully_formed)
     {
