@@ -70,3 +70,12 @@ do_setenv_x509(struct env_set *es, const char *name, char *value, int depth)
 {
     assert_false(true);
 }
+
+bool
+verify_cert_expiry_ignored(struct tls_session *session, openvpn_x509_cert_t *cert, int cert_depth,
+                           const struct buffer *cert_hash)
+{
+    /* Dummy function to get the linker happy, should never be called */
+    assert_false(true);
+    return false;
+}
